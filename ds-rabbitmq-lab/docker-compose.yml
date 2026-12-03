@@ -33,23 +33,11 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  consumer_cluj:
+  consumer:
     build: .
-    container_name: consumer_cluj
+    container_name: consumer
     command: python src/consumer.py
     environment:
-      - CITY=Cluj
-      - RABBITMQ_HOST=rabbitmq
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  consumer_mures:
-    build: .
-    container_name: consumer_mures
-    command: python src/consumer.py
-    environment:
-      - CITY=Mures
       - RABBITMQ_HOST=rabbitmq
     depends_on:
       rabbitmq:

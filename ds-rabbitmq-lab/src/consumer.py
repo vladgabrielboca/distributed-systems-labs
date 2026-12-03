@@ -7,25 +7,17 @@ import json
 # Import pika to communicate with RabbitMQ
 import pika
 
+TEMP_QUEUE = "temp_queue"
+AVG_QUEUE = "avg_queue"
 
 # Define the TemperatureConsumer class to process readings and calculate running averages
 class TemperatureConsumer:
     # Initialize the consumer for a specific city and RabbitMQ host
-    def __init__(self, city: str, host: str):
-        # Store the lowercase city name for queue naming
-        self.city = city.lower()
-        # Store the capitalized city name for display and JSON output
-        self.display_city = city.capitalize()
+    def __init__(self, host: str):
         # Store the RabbitMQ host address
         self.host = host
-        # Define the input queue name for raw temperature readings
-        self.temp_queue = f"temp_queue_{self.city}"
-        # Define the output queue name for calculated running averages
-        self.avg_queue = f"avg_queue_{self.city}"
-        # Initialize the cumulative sum of received temperatures
-        self.total_temp = 0.0
-        # Initialize the counter for the total number of readings processed
-        self.reading_count = 0
+        # Keep one running total and reading count per city, e.g. {"Cluj": (41.3, 5)}
+        self.totals = {}
 
     # Helper method to connect to RabbitMQ with automatic retries
     def _connect(self):
@@ -50,45 +42,40 @@ class TemperatureConsumer:
         # Create a communication channel
         channel = connection.channel()
         # Ensure the input temperature queue exists and is durable
-        channel.queue_declare(queue=self.temp_queue, durable=True)
+        channel.queue_declare(queue=TEMP_QUEUE, durable=True)
         # Ensure the output average queue exists and is durable
-        channel.queue_declare(queue=self.avg_queue, durable=True)
+        channel.queue_declare(queue=AVG_QUEUE, durable=True)
         # Limit unacknowledged messages to 1 at a time for fair dispatch/backpressure
         channel.basic_qos(prefetch_count=1)
 
         # Define the callback executed for every incoming temperature reading
         def on_temperature_received(ch, method, properties, body):
-            # Decode the raw bytes and parse the JSON payload
             data = json.loads(body.decode())
-            # Extract the temperature reading
+            city = data["city"]
             temp = data["temperature"]
-            # Extract the reading timestamp
             timestamp = data["timestamp"]
 
-            # Add the new reading to the running total
-            self.total_temp += temp
-            # Increment the total reading count by 1
-            self.reading_count += 1
-            # Calculate the updated running average
-            current_avg = self.total_temp / self.reading_count
+            total_temp, reading_count = self.totals.get(city, (0.0, 0))
+            total_temp += temp
+            reading_count += 1
+            self.totals[city] = (total_temp, reading_count)
+            current_avg = total_temp / reading_count
 
-            # Log the received temperature and newly computed average
             print(
-                f"[{self.display_city} Consumer] RECEIVED at {timestamp}: {temp}°C | "
+                f"[Consumer] RECEIVED {city:<6} at {timestamp}: {temp}°C | "
                 f"Computed Avg: {current_avg:.2f}°C",
                 flush=True
             )
 
-            # Serialize the updated average metrics into a JSON string
             avg_payload = json.dumps({
-                "city": self.display_city,
+                "city": city,
                 "average": current_avg,
-                "count": self.reading_count
+                "count": reading_count
             })
             # Publish the computed average to the city's average queue
             ch.basic_publish(
                 exchange="",
-                routing_key=self.avg_queue,
+                routing_key=AVG_QUEUE,
                 body=avg_payload,
                 # Mark the message persistent so it isn't lost if RabbitMQ restarts
                 properties=pika.BasicProperties(delivery_mode=2)
@@ -98,7 +85,7 @@ class TemperatureConsumer:
 
         # Register the callback function to consume from the temperature queue
         channel.basic_consume(
-            queue=self.temp_queue,
+            queue=self.TEMP_QUEUE,
             on_message_callback=on_temperature_received
         )
 
@@ -122,6 +109,6 @@ if __name__ == "__main__":
     # Get the RabbitMQ host from environment variables, defaulting to "localhost"
     host_env = os.getenv("RABBITMQ_HOST", "localhost")
     # Create an instance of TemperatureConsumer
-    consumer = TemperatureConsumer(city=city_env, host=host_env)
+    consumer = TemperatureConsumer(host=host_env)
     # Begin consuming and processing temperature messages
     consumer.start_consuming()

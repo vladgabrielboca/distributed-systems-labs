@@ -12,7 +12,7 @@ def start_monitor():
     channel = connection.channel()
 
     # List the average queues for both Cluj and Mures to monitor
-    queues = ["avg_queue_cluj", "avg_queue_mures"]
+    queues = ["avg_queue"]
     # Loop through each queue name in the list
     for q in queues:
         # Ensure the queue exists and is marked durable
