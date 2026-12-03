@@ -12,7 +12,7 @@ AVG_QUEUE = "avg_queue"
 
 # Define the TemperatureConsumer class to process readings and calculate running averages
 class TemperatureConsumer:
-    # Initialize the consumer for a specific city and RabbitMQ host
+    # Initialize the consumer with the RabbitMQ host
     def __init__(self, host: str):
         # Store the RabbitMQ host address
         self.host = host
@@ -31,7 +31,7 @@ class TemperatureConsumer:
             # Handle connection failure if the broker is still booting up
             except pika.exceptions.AMQPConnectionError:
                 # Log waiting status and flush stdout immediately
-                print(f"[{self.display_city} Consumer] Waiting for RabbitMQ...", flush=True)
+                print("[Consumer] Waiting for RabbitMQ...", flush=True)
                 # Pause 3 seconds before trying again
                 time.sleep(3)
 
@@ -72,7 +72,7 @@ class TemperatureConsumer:
                 "average": current_avg,
                 "count": reading_count
             })
-            # Publish the computed average to the city's average queue
+            # Publish the computed average to the shared average queue
             ch.basic_publish(
                 exchange="",
                 routing_key=AVG_QUEUE,
@@ -85,27 +85,25 @@ class TemperatureConsumer:
 
         # Register the callback function to consume from the temperature queue
         channel.basic_consume(
-            queue=self.TEMP_QUEUE,
+            queue=TEMP_QUEUE,
             on_message_callback=on_temperature_received
         )
 
         # Log that the consumer is ready and listening
-        print(f"[{self.display_city} Consumer] Waiting for messages on '{self.temp_queue}'...", flush=True)
+        print(f"[Consumer] Waiting for messages on '{TEMP_QUEUE}'...", flush=True)
         try:
             # Start the blocking loop to process incoming temperature messages
             channel.start_consuming()
         # Handle Ctrl+C gracefully
         except KeyboardInterrupt:
             # Log consumer shutdown
-            print(f"[{self.display_city} Consumer] Shutting down...")
+            print("[Consumer] Shutting down...")
             # Close the RabbitMQ connection
             connection.close()
 
 
 # Entry point check when running the script directly
 if __name__ == "__main__":
-    # Get the target city from environment variables, defaulting to "Cluj"
-    city_env = os.getenv("CITY", "Cluj")
     # Get the RabbitMQ host from environment variables, defaulting to "localhost"
     host_env = os.getenv("RABBITMQ_HOST", "localhost")
     # Create an instance of TemperatureConsumer
