@@ -1,0 +1,56 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq_broker
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  producer_cluj:
+    build: .
+    container_name: producer_cluj
+    command: python src/producer.py
+    environment:
+      - CITY=Cluj
+      - RABBITMQ_HOST=rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  producer_mures:
+    build: .
+    container_name: producer_mures
+    command: python src/producer.py
+    environment:
+      - CITY=Mures
+      - RABBITMQ_HOST=rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  consumer_cluj:
+    build: .
+    container_name: consumer_cluj
+    command: python src/consumer.py
+    environment:
+      - CITY=Cluj
+      - RABBITMQ_HOST=rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  consumer_mures:
+    build: .
+    container_name: consumer_mures
+    command: python src/consumer.py
+    environment:
+      - CITY=Mures
+      - RABBITMQ_HOST=rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
