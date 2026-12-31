@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+// One stream of sensor readings becomes one summary.
+service SensorService {
+  rpc UploadTemperatures(stream TemperatureReading) returns (AverageTemperature) {}
+}
+
+// One subscription request produces a stream of price updates.
+service MarketService {
+  rpc WatchPrices(StockRequest) returns (stream StockPrice) {}
+}
+
+message TemperatureReading {
+  string sensor_id = 1;  // Which simulated sensor sent the value?
+  double celsius = 2;    // The numeric temperature value.
+}
+
+message AverageTemperature {
+  int32 count = 1;             // Number of readings received.
+  double average_celsius = 2; // Computed mean, or 0 for no readings.
+}
+
+message StockRequest {
+  string symbol = 1;   // Example: LAB.
+  int32 updates = 2;  // Maximum number of replies requested.
+}
+
+message StockPrice {
+  string symbol = 1;
+  double price = 2;
+  int32 sequence = 3;  // 1-based update number.
+}
