@@ -1,0 +1,42 @@
+{
+  "name": "Raft consensus lab (5-Node cluster)",
+  "image": "python:3.11",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {
+      "moby": false
+    }
+  },
+  "forwardPorts":,
+  "portsAttributes": {
+    "5001": {
+      "label": "Raft Node 1 Dashboard",
+      "onAutoForward": "openBrowser"
+    },
+    "5002": {
+      "label": "Raft Node 2 Dashboard",
+      "onAutoForward": "notify"
+    },
+    "5003": {
+      "label": "Raft Node 3 Dashboard",
+      "onAutoForward": "notify"
+    },
+    "5004": {
+      "label": "Raft Node 4 Dashboard",
+      "onAutoForward": "notify"
+    },
+    "5005": {
+      "label": "Raft Node 5 Dashboard",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "pip install --user -r requirements.txt && docker compose up --build -d",
+  "postStartCommand": "docker compose up -d",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  }
+}
